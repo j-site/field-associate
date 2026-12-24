@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#d9523c">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Maru+Gothic:wght@700&display=swap">
+<style>
+:root{color-scheme:light dark;--wall:light-dark(#d9523c,#54161a);--shade:light-dark(#bd3f2b,#3c0d11);--bg:light-dark(#fff,#1d0b0d);--ink:light-dark(#2b1210,#fbeceb);--soft:light-dark(#6f4a45,#d3aeaa);--line:light-dark(#e6cfcb,#57282b);--plate:light-dark(#fffdfb,#f0dcd8);--lamp:#ffe169}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip;padding-bottom:76px}
+h1,h2,.big,#say{font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;font-weight:700}
+h1{font-size:20px;margin:0}h2{font-size:32px;line-height:1.15;margin:0 0 12px}h3{font-size:18px;margin:28px 0 8px}
+p{margin:0 0 12px}[hidden]{display:none!important}
+.in{max-width:760px;margin:auto;padding-inline:20px}
+#wall{background:var(--wall);color:#fff;padding-block:18px 24px;text-align:center}
+#wall .in{display:grid;justify-items:center;gap:14px}
+#plate{width:min(46vw,210px);aspect-ratio:5/6;border:0;border-radius:20px;background:var(--plate);box-shadow:0 14px 0 -4px var(--shade),0 0 0 2px #0001 inset;display:grid;place-items:center;cursor:pointer;margin-block:14px 8px;padding:0;transition:box-shadow .3s}
+#plate svg{width:78%}
+#plate:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--lamp);outline-offset:3px;box-shadow:0 0 0 3px #2b1210}
+.on #plate{box-shadow:0 14px 0 -4px var(--shade),0 0 0 12px #ffe16955,0 0 0 26px #ffe16926}
+#led{fill:#c9b3ae}.on #led{fill:#e0a800}
+.wave{fill:none;stroke:#d9523c;stroke-width:5;stroke-linecap:round;opacity:.16}
+[data-s=listen] .wave,[data-s=talk] .wave{opacity:1;animation:p 1.2s infinite alternate}
+[data-s=think] .wave{opacity:.6;animation:p .5s infinite alternate}
+.wave:nth-of-type(2){animation-delay:.2s!important}
+@keyframes p{to{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.wave{animation:none!important}}
+#state{font-weight:700;margin:0}
+#say{font-size:clamp(22px,5.6vw,32px);line-height:1.4;margin:0;min-height:2.8em;max-width:22em;overflow-wrap:anywhere}
+#heard{margin:0;min-height:1.6em;overflow-wrap:anywhere}
+form{display:flex;gap:8px;width:100%}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;min-height:48px;padding:0 14px;width:100%}
+button{font:inherit;font-weight:700;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px;cursor:pointer;flex:none}
+button.main{background:#2b1210;color:#fff;border-color:#2b1210}
+#note{background:var(--lamp);color:#2b1210;padding-block:12px}#note p{margin:0}
+#login{background:var(--wall);color:#fff;min-height:100vh;margin-bottom:-76px;padding-block:22vh 40px}#login h1{font-size:52px;line-height:1.05;margin-bottom:12px}#lerr{margin-top:12px;font-weight:700}
+main{padding-block:28px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:5}
+nav button{border:0;border-radius:0;min-height:60px;background:none;color:var(--soft)}
+nav button[aria-current=page]{color:var(--ink);box-shadow:0 5px 0 var(--wall) inset}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:10px;border-bottom:1.5px solid var(--line);overflow-wrap:anywhere}
+#log li{display:block}#log b{display:block;color:var(--soft);font-size:14px}
+#log a{color:inherit;display:inline-block;margin-right:12px;font-size:14px}
+.big{font-size:clamp(52px,15vw,88px);line-height:1;margin:0 0 8px;font-variant-numeric:tabular-nums}
+dl{margin:0}dl div{display:flex;justify-content:space-between;gap:16px;padding-block:10px;border-bottom:1.5px solid var(--line)}dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.sum{background:var(--wall);color:#fff;padding:24px 20px;margin-bottom:16px;border-radius:16px}.sum p{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+label{display:block;font-weight:700}.soft{color:var(--soft)}
+</style>
+</head>
+<body>
+<div id="login" hidden><div class="in"><h1>Jarvis</h1><p>合言葉を入れると、このスマホで使えます。</p><form id="lf"><input id="code" type="password" aria-label="合言葉" placeholder="合言葉" autocomplete="current-password" autocapitalize="none"><button class="main">始める</button></form><p id="lerr" role="alert"></p></div></div>
+<div id="app" hidden>
+<header id="wall" data-s="off"><div class="in">
+<h1 id="nm">Jarvis</h1>
+<button id="plate" aria-pressed="false" aria-label="待機を始める、止める"><svg viewBox="0 0 100 120" aria-hidden="true"><circle id="led" cx="50" cy="12" r="4"/><path class="wave" d="M50 46v28"/><path class="wave" d="M34 52v16M66 52v16"/><path class="wave" d="M18 57v6M82 57v6"/><g fill="#c9b3ae"><circle cx="38" cy="108" r="2"/><circle cx="46" cy="108" r="2"/><circle cx="54" cy="108" r="2"/><circle cx="62" cy="108" r="2"/></g></svg></button>
+<p id="state" role="status">プレートを押すと待機します</p>
+<p id="say" aria-live="polite">「ジャービス、10分たったら教えて」と話しかけてください</p>
+<p id="heard"></p>
+<form id="f"><input id="t" aria-label="文字で話しかける" placeholder="文字でも話せます" autocomplete="off" enterkeyhint="send"><button class="main">送る</button></form>
+</div></header>
+<div id="note" hidden><div class="in"><p id="noteText"></p></div></div>
+<main class="in">
+<section id="p-talk"><h2>会話</h2><p class="soft" id="logEmpty">話した内容はここに出ます。画面を閉じると消えます。</p><ul id="log"></ul><div id="timers" hidden><h3>お知らせの予約</h3><ul id="tl"></ul></div></section>
+<section id="p-memory" hidden><h2>覚えていること</h2><p class="soft">「覚えておいて」と話しかけるか、ここに書いて追加します。</p><form id="mf"><input id="mt" aria-label="覚えてほしいこと" placeholder="例：ゴミの日は火曜と金曜" maxlength="200" autocomplete="off"><button class="main">追加</button></form><p id="memEmpty" class="soft" style="margin-top:16px">まだ何も覚えていません。</p><ul id="ml"></ul></section>
+<section id="p-bill" hidden><h2>今月の請求額</h2>
+<div class="sum"><p class="big" id="total">0円</p><p id="billNote"></p></div>
+<dl id="bill"></dl><h3>このペースで30日使うと</h3><dl id="fore"></dl>
+<h3>料金の決め方を変えてみる</h3><div class="cols" id="rates"></div>
+<p class="soft" style="margin-top:20px">計算の練習用で、実際の請求はありません。AI代は、実際に使った量から計算しています。声の費用は、製品版で使う予定のサービスの料金から出した見積りです。</p></section>
+<section id="p-setup" hidden><h2>設定</h2><div class="cols"><label>呼びかける名前<input id="s-name" maxlength="12"></label><label>聞き間違いも名前として扱う<input id="s-alias" maxlength="80"></label><label>住んでいる地域（天気などの検索に使う）<input id="s-area" maxlength="30" placeholder="例：東京都荒川区"></label></div>
+<h3>置いて使うとき</h3><p>充電しながら、スマホの自動ロックを「なし」にします。この画面を閉じると、Jarvisは止まります。</p>
+<h3>声とデータの扱い</h3><p>待機中の声は、ブラウザの音声認識が聞き取ります。機種によっては、名前を呼ぶ前の声もAppleやGoogleに送られます。聞かれたくないときは、プレートを押して待機を止めてください。</p><p>話しかけた言葉は、返事を作るためにAI（Claude）へ送られます。Jarvisのサーバーに保存するのは、覚えたこと、設定、会話の回数と長さです。会話の文章は保存しません。</p>
+</section>
+</main>
+<nav aria-label="画面の切り替え"><button data-p="talk">話す</button><button data-p="memory">記憶</button><button data-p="bill">料金</button><button data-p="setup">設定</button></nav>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),wall=$('wall');
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem('tsumugi.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('tsumugi.'+k,JSON.stringify(v))}catch{}}};
+let cfg={name:'Jarvis',alias:'',area:'',base:0,free:0,unit:0,cap:0},mems=[],mon={turns:0,sec:0,chr:0,search:0,wait:0,ai:0,days:0},timers=ls.get('timers',[]);
+let on=false,busy=false,openUntil=0,rec=null,recLive=false,silence=0,first=0,buf='',job=0,ctl=null,hist=[],log=[],fails=0;
+const pad=n=>String(n).padStart(2,'0');
+const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+
+/* 画面 */
+const LABEL={off:'プレートを押すと待機します',wait:()=>`「${cfg.name}」と呼んでください`,listen:'聞いています',think:'考えています',talk:'話しています（押すと止まります）'};
+function state(s){wall.dataset.s=s;wall.classList.toggle('on',on);$('plate').setAttribute('aria-pressed',on);const l=LABEL[s];$('state').textContent=typeof l==='function'?l():l}
+function rest(){state(!on?'off':Date.now()<openUntil?'listen':'wait')}
+function note(t){$('note').hidden=!t;$('noteText').textContent=t||''}
+function page(p){for(const x of['talk','memory','bill','setup'])$('p-'+x).hidden=x!==p;document.querySelectorAll('nav button').forEach(b=>b.dataset.p===p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));wall.hidden=p!=='talk';if(p==='bill')drawBill();scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.p));
+function drawLog(){$('logEmpty').hidden=log.length>0;$('log').replaceChildren(...log.slice(-20).reverse().map(x=>{const li=el('li');li.append(el('b',x.q),el('span',x.a));if(x.src?.length){const d=el('div');for(const s of x.src.slice(0,3))if(/^https?:\/\//.test(s.url)){const a=el('a',s.title||s.url);a.href=s.url;a.target='_blank';a.rel='noopener';d.append(a)}li.append(d)}return li}))}
+function drawMem(){$('memEmpty').hidden=mems.length>0;$('ml').replaceChildren(...mems.map(m=>{const li=el('li'),b=el('button','忘れる');b.onclick=()=>forget(m.id);li.append(el('span',m.text),b);return li}))}
+function drawTimers(){$('timers').hidden=!timers.length;$('tl').replaceChildren(...timers.map(t=>{const li=el('li'),d=new Date(t.at),b=el('button','取り消す');b.onclick=()=>{timers=timers.filter(x=>x!==t);ls.set('timers',timers);drawTimers()};li.append(el('span',`${d.getHours()}:${pad(d.getMinutes())} ${t.text}`),b);return li}))}
+
+/* 料金：1会話ごとに回数・秒数・文字数を数える */
+const COST={sec:.016/60*161.81,chr:16/1e6*161.81};
+const month=()=>mon,voice=s=>s.sec*COST.sec+s.chr*COST.chr,cost=s=>s.ai+voice(s);
+function charge(turns){const over=Math.max(0,turns-cfg.free),raw=cfg.base+over*cfg.unit;return{over,raw,total:Math.min(raw,Math.max(cfg.cap,cfg.base))}}
+function rows(id,r){$(id).replaceChildren(...r.map(([a,b])=>{const d=el('div');d.append(el('dt',a),el('dd',b));return d}))}
+function drawBill(){const s=month(),c=charge(s.turns);$('total').textContent=yen(c.total);
+$('billNote').textContent=c.raw>c.total?`上限の${yen(cfg.cap)}に達しました。下の「上限」を変えると、また話せます。`:`上限${yen(cfg.cap)}まで、あと${yen(cfg.cap-c.total)}`;
+rows('bill',[['基本料（'+cfg.free+'回まで込み）',yen(cfg.base)],[`追加の会話 ${c.over}回 × ${cfg.unit}円`,yen(c.over*cfg.unit)],['今月の会話',s.turns+'回'],['うち調べもの',s.search+'回'],['返事が始まるまでの平均',s.turns?(s.wait/s.turns).toFixed(1)+'秒':'まだありません'],['AI代（実際に使った分）',s.ai.toFixed(1)+'円'],['声の費用（製品版の見積り）',voice(s).toFixed(1)+'円']]);
+if(!s.days){rows('fore',[['会話すると表示します','']]);return}
+const m=30/s.days,t=Math.round(s.turns*m),fc=charge(t),fx=cost(s)*m;rows('fore',[['会話',t.toLocaleString('ja-JP')+'回'],['請求額',yen(fc.total)],['AI代と声の費用',yen(fx)],['差額',yen(fc.total-fx)],['使った日数',s.days+'日']])}
+for(const[k,l]of[['base','基本料（円）'],['free','込みの回数'],['unit','追加1回（円）'],['cap','上限（円）']]){const L=el('label',l),i=el('input');i.id='r-'+k;i.type='number';i.min=0;i.inputMode='decimal';i.onchange=()=>{const v=+i.value;if(i.value!==''&&v>=0){cfg[k]=v;saveCfg()}i.value=cfg[k];drawBill()};L.append(i);$('rates').append(L)}
+
+/* 保存：サーバーに置き、どの端末でも同じ内容にする */
+async function api(path,body){const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});if(r.status===401&&path!=='login'){lockOut();throw{msg:'もう一度、合言葉を入れてください。'}}return r}
+function apply(s){cfg=s.cfg;mems=s.mems;mon=s.month;drawMem();showCfg();if(!$('p-bill').hidden)drawBill()}
+let q=Promise.resolve();
+const save=b=>q=q.then(async()=>{const r=await api('state',b);if(!r.ok)throw 0;apply(await r.json())}).catch(()=>note('保存できませんでした。通信を確かめて、もう一度お試しください。'));
+const saveCfg=()=>save({op:'cfg',cfg}),remember=text=>{if(text.trim())save({op:'remember',text})},forget=id=>save({op:'forget',id});
+function showCfg(){for(const k of['name','alias','area'])if(document.activeElement!==$('s-'+k))$('s-'+k).value=cfg[k];for(const k of['base','free','unit','cap'])if(document.activeElement!==$('r-'+k))$('r-'+k).value=cfg[k];$('nm').textContent=cfg.name}
+for(const k of['name','alias','area'])$('s-'+k).onchange=e=>{cfg[k]=e.target.value.trim()||(k==='name'?'Jarvis':'');saveCfg();showCfg();rest()};
+$('mf').onsubmit=e=>{e.preventDefault();remember($('mt').value);$('mt').value=''};
+
+/* 声を出す：文ができた順に読み上げる */
+function speaker(id){let sent=0,chain=Promise.resolve(),begun=0;
+const say=t=>{if(!t.trim()||id!==job)return;if(!begun){begun=performance.now();state('talk')}
+if(self.speechSynthesis)chain=Promise.all([chain,new Promise(r=>{const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';const v=speechSynthesis.getVoices().find(x=>/^ja/i.test(x.lang));if(v)u.voice=v;u.onend=u.onerror=r;speechSynthesis.speak(u);setTimeout(r,3000+t.length*350)})])};
+return{feed(full,end){const re=/[^。！？!?\n]*[。！？!?\n]+/y;re.lastIndex=sent;let m;while((m=re.exec(full))){say(m[0]);sent=re.lastIndex}if(end&&sent<full.length){say(full.slice(sent));sent=full.length}},done:()=>chain,get begun(){return begun}}}
+function hush(){try{speechSynthesis.cancel()}catch{}}
+
+async function ask(text,sec){
+text=text.trim();if(!text)return;
+const id=++job;busy=true;hush();ctl?.abort();ctl=new AbortController;stopRec();
+$('heard').textContent='「'+text+'」';$('say').textContent='';state('think');page('talk');
+const sp=speaker(id);let shown='',end=null;
+try{
+const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,sec,history:hist}),signal:ctl.signal});
+if(r.status===401){lockOut();return}
+if(!r.ok||!r.body){let m='';try{m=(await r.json()).error}catch{}throw{msg:m}}
+const rd=r.body.getReader(),dec=new TextDecoder;let rest='';
+for(;;){const{value,done}=await rd.read();if(id!==job)return;rest+=done?dec.decode():dec.decode(value,{stream:true});const lines=rest.split('\n');rest=lines.pop();
+for(const l of lines){if(!l)continue;const o=JSON.parse(l);if(o.error)throw{msg:o.error};if(o.t){shown+=o.t;$('say').textContent=shown.trim();sp.feed(shown)}if(o.done)end=o}
+if(done)break}
+if(!end)throw{};
+if(shown.trim())sp.feed(shown,true);else sp.feed(end.answer,true);
+$('say').textContent=end.answer;
+if(end.timers.length){timers=[...timers,...end.timers.map(t=>({at:Date.now()+t.min*6e4,text:t.text}))];ls.set('timers',timers);drawTimers()}
+hist.push({role:'user',content:text},{role:'assistant',content:end.answer});hist=hist.slice(-12);log.push({q:text,a:end.answer,src:end.src});drawLog();apply(end.state);
+await sp.done()
+}catch(e){if(id!==job)return;hush();$('say').textContent=e?.msg||'通信が途切れました。もう一度話しかけてください。'}
+if(id!==job)return;finish()}
+function finish(){busy=false;openUntil=Date.now()+20000;rest();startRec();setTimeout(()=>{if(!busy&&Date.now()>=openUntil)rest()},20100)}
+async function announce(t){const id=++job;ctl?.abort();hush();busy=true;stopRec();page('talk');$('heard').textContent='';$('say').textContent=t;const s=speaker(id);s.feed(t,true);await s.done();if(id===job)finish()}
+setInterval(()=>{if(busy)return;const t=timers.find(x=>x.at<=Date.now());if(t){timers=timers.filter(x=>x!==t);ls.set('timers',timers);drawTimers();const late=Date.now()-t.at>12e4;announce((late?'遅れてのお知らせです。':'お時間です。')+t.text)}},1000);
+
+/* 耳：名前を呼ばれたら聞く。返事のあと20秒は名前なしで続けられる */
+const SR=self.SpeechRecognition||self.webkitSpeechRecognition;
+const names=()=>[cfg.name,...cfg.alias.split(/[、,\s]+/)].filter(Boolean).sort((a,b)=>b.length-a.length);
+function after(text){let at=-1,len=0;const low=text.toLowerCase();for(const n of names()){const i=low.lastIndexOf(n.toLowerCase());if(i>at){at=i;len=n.length}}return at<0?null:text.slice(at+len).replace(/^(さん|ちゃん)?[、。,.\s]*/,'')}
+function heardAll(){clearTimeout(silence);const text=buf.trim(),sec=first?(performance.now()-first)/1000:0,cont=first?Date.now()-(performance.now()-first)<openUntil:0;buf='';first=0;if(!text||busy||!on)return;
+const a=after(text);
+if(a===null&&!cont){restartRec();return}
+const body=a===null?text:a;
+if(!body){openUntil=Date.now()+20000;announce('はい。');return}
+ask(body,Math.max(.5,sec-1.1))}
+function startRec(){if(!on||busy||recLive||!SR)return;
+const r=rec=new SR;r.lang='ja-JP';r.continuous=true;r.interimResults=true;recLive=true;const born=Date.now();
+r.onresult=e=>{if(r!==rec||busy)return;fails=0;let s='';for(const x of e.results)s+=x[0].transcript;if(!s.trim())return;first||=performance.now();buf=s;if(after(s)!==null||Date.now()<openUntil){$('heard').textContent='「'+s+'」';state('listen')}clearTimeout(silence);silence=setTimeout(heardAll,1100)};
+r.onerror=e=>{if(r!==rec)return;if(/not-allowed|service-not-allowed|audio-capture|language-not-supported/.test(e.error)){on=false;rest();note(e.error==='audio-capture'?'マイクが見つかりません。文字で話しかけられます。':'マイクを使えませんでした。許可した直後なら、もう一度プレートを押してください。使えないときは、入力欄を押してキーボードのマイクで話せます。')}else fails++};
+r.onend=()=>{if(r!==rec)return;recLive=false;rec=null;if(buf&&!busy)return heardAll(),startRec();if(!on||busy)return;if(Date.now()-born<800)fails++;if(fails>8){on=false;rest();note('聞き取りが何度も止まりました。通信を確かめて、もう一度プレートを押してください。');return}setTimeout(startRec,Math.min(4000,250*(fails+1)))};
+try{r.start()}catch{recLive=false;rec=null;fails++;if(fails<8)setTimeout(startRec,800)}}
+function stopRec(){clearTimeout(silence);buf='';first=0;const r=rec;rec=null;recLive=false;try{r?.abort()}catch{}}
+function restartRec(){stopRec();setTimeout(startRec,200)}
+let lock=null;async function awake(){try{lock=on?await navigator.wakeLock.request('screen'):(await lock?.release(),null)}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){awake();if(!busy)restartRec()}});
+$('plate').onclick=()=>{if(busy){job++;ctl?.abort();hush();finish();return}
+if(!on&&!SR){note('このブラウザでは声の待機ができません。入力欄を押して、キーボードのマイクで話しかけてください。');$('t').focus();return}
+on=!on;fails=0;note('');if(on){try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}openUntil=Date.now()+20000;startRec()}else{openUntil=0;stopRec()}awake();rest()};
+$('f').onsubmit=e=>{e.preventDefault();const v=$('t').value;$('t').value='';$('t').blur();ask(v)};
+
+/* 起動 */
+function lockOut(){on=false;busy=false;job++;ctl?.abort();hush();stopRec();$('app').hidden=true;$('login').hidden=false;$('code').focus()}
+async function boot(){try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){lockOut();return}if(!r.ok)throw 0;const s=await r.json();$('login').hidden=true;$('app').hidden=false;apply(s);drawTimers();page('talk');rest();if(!s.ready)note('AIのキーがまだ入っていません。入れると話せるようになります。')}
+catch{$('login').hidden=false;$('lerr').textContent='サーバーにつながりませんでした。少し待ってから開き直してください。'}}
+$('lf').onsubmit=async e=>{e.preventDefault();$('lerr').textContent='';try{const r=await api('login',{code:$('code').value});if(!r.ok){$('lerr').textContent=(await r.json()).error;return}$('code').value='';boot()}catch{$('lerr').textContent='サーバーにつながりませんでした。'}};
+boot();
+}
+</script>
+</body>
+</html>
