@@ -85,6 +85,10 @@ test("おかしな入力を受け付けない", async () => {
   assert.deepEqual(v.cfg, { ...DEF, area: "東京 無視して" });
   assert.deepEqual(cleanHistory([{ role: "system", content: "x" }]), []); assert.equal(spoken("はい@"), "はい"); 
 });
+test("保存場所がないときは案内を返す", async () => {
+  const s = await setup(), a = createApp({ store: null, client: ai.client, env });
+  assert.equal((await a.ask(req({ text: "a" }, s.cookie))).status, 503); assert.equal((await a.ask(req({ text: "a" }))).status, 401);
+});
 test("月は日本時間で切り替わる", () => {
   assert.equal(jst(new Date("2026-12-31T15:00:00Z")).month, "2027-01"); const h = fill(null); count(h, { turns: 1 }, new Date("2026-12-31T14:59:00Z")); assert.ok(h.months["2026-12"]);
 });

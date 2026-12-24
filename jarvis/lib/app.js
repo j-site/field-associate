@@ -21,6 +21,7 @@ export function explain(e) {
 
 export function createApp({ store, client, env, waitUntil = () => {}, clock = () => new Date() }) {
   const need = request => houseOf(request, env);
+  const noStore = () => json({ error: "保存場所がまだ用意されていません。" }, 503);
   return {
     async login(request) {
       if (!houses(env).size) return json({ error: "合言葉がまだ設定されていません。" }, 503);
@@ -31,11 +32,13 @@ export function createApp({ store, client, env, waitUntil = () => {}, clock = ()
     async getState(request) {
       const id = need(request);
       if (!id) return json({ error: "login" }, 401);
+      if (!store) return noStore();
       return json({ ...view(fill((await store.read(id)).data), clock()), ready: !!env.ANTHROPIC_API_KEY });
     },
     async postState(request) {
       const id = need(request);
       if (!id) return json({ error: "login" }, 401);
+      if (!store) return noStore();
       const b = await body(request);
       if (!b || !["cfg", "remember", "forget"].includes(b.op)) return json({ error: "bad request" }, 400);
       const h = await change(store, id, h => {
@@ -48,6 +51,7 @@ export function createApp({ store, client, env, waitUntil = () => {}, clock = ()
     async ask(request) {
       const id = need(request);
       if (!id) return json({ error: "login" }, 401);
+      if (!store) return noStore();
       const b = await body(request), text = typeof b?.text === "string" ? b.text.trim().slice(0, 500) : "";
       if (!text) return json({ error: "bad request" }, 400);
       if (!env.ANTHROPIC_API_KEY) return json({ error: "AIのキーがまだ入っていません。" }, 503);

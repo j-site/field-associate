@@ -107,7 +107,7 @@ const month=()=>mon,voice=s=>s.sec*COST.sec+s.chr*COST.chr,cost=s=>s.ai+voice(s)
 function charge(turns){const over=Math.max(0,turns-cfg.free),raw=cfg.base+over*cfg.unit;return{over,raw,total:Math.min(raw,Math.max(cfg.cap,cfg.base))}}
 function rows(id,r){$(id).replaceChildren(...r.map(([a,b])=>{const d=el('div');d.append(el('dt',a),el('dd',b));return d}))}
 function drawBill(){const s=month(),c=charge(s.turns);$('total').textContent=yen(c.total);
-$('billNote').textContent=c.raw>c.total?`上限の${yen(cfg.cap)}に達しました。下の「上限」を変えると、また話せます。`:`上限${yen(cfg.cap)}まで、あと${yen(cfg.cap-c.total)}`;
+$('billNote').textContent=c.raw>c.total?`上限の${yen(cfg.cap)}に達しました。下の「上限」を変えると、また話せます。`:`上限${yen(cfg.cap)}まで、あと${yen(Math.max(0,cfg.cap-c.total))}`;
 rows('bill',[['基本料（'+cfg.free+'回まで込み）',yen(cfg.base)],[`追加の会話 ${c.over}回 × ${cfg.unit}円`,yen(c.over*cfg.unit)],['今月の会話',s.turns+'回'],['うち調べもの',s.search+'回'],['返事が始まるまでの平均',s.turns?(s.wait/s.turns).toFixed(1)+'秒':'まだありません'],['AI代（実際に使った分）',s.ai.toFixed(1)+'円'],['声の費用（製品版の見積り）',voice(s).toFixed(1)+'円']]);
 if(!s.days){rows('fore',[['会話すると表示します','']]);return}
 const m=30/s.days,t=Math.round(s.turns*m),fc=charge(t),fx=cost(s)*m;rows('fore',[['会話',t.toLocaleString('ja-JP')+'回'],['請求額',yen(fc.total)],['AI代と声の費用',yen(fx)],['差額',yen(fc.total-fx)],['使った日数',s.days+'日']])}
@@ -182,7 +182,7 @@ $('f').onsubmit=e=>{e.preventDefault();const v=$('t').value;$('t').value='';$('t
 
 /* 起動 */
 function lockOut(){on=false;busy=false;job++;ctl?.abort();hush();stopRec();$('app').hidden=true;$('login').hidden=false;$('code').focus()}
-async function boot(){try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){lockOut();return}if(!r.ok)throw 0;const s=await r.json();$('login').hidden=true;$('app').hidden=false;apply(s);drawTimers();page('talk');rest();if(!s.ready)note('AIのキーがまだ入っていません。入れると話せるようになります。')}
+async function boot(){try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){lockOut();return}if(r.status===503){$('login').hidden=false;$('lerr').textContent=(await r.json()).error;return}if(!r.ok)throw 0;const s=await r.json();$('login').hidden=true;$('app').hidden=false;apply(s);drawTimers();page('talk');rest();if(!s.ready)note('AIのキーがまだ入っていません。入れると話せるようになります。')}
 catch{$('login').hidden=false;$('lerr').textContent='サーバーにつながりませんでした。少し待ってから開き直してください。'}}
 $('lf').onsubmit=async e=>{e.preventDefault();$('lerr').textContent='';try{const r=await api('login',{code:$('code').value});if(!r.ok){$('lerr').textContent=(await r.json()).error;return}$('code').value='';boot()}catch{$('lerr').textContent='サーバーにつながりませんでした。'}};
 boot();

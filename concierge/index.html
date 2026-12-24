@@ -106,7 +106,7 @@ const cost=s=>s.sec*COST.sec+s.turns*COST.turn+s.chr*COST.chr+s.search*COST.sear
 function charge(turns){const over=Math.max(0,turns-cfg.free),raw=cfg.base+over*cfg.unit;return{over,raw,total:Math.min(raw,Math.max(cfg.cap,cfg.base))}}
 function rows(id,r){$(id).replaceChildren(...r.map(([a,b])=>{const d=el('div');d.append(el('dt',a),el('dd',b));return d}))}
 function drawBill(){const s=month(),c=charge(s.turns),x=cost(s);$('total').textContent=yen(c.total);
-$('billNote').textContent=c.raw>c.total?`上限の${yen(cfg.cap)}に達しました。製品版では会話を止めて、お客様に確認します。`:`上限${yen(cfg.cap)}まで、あと${yen(cfg.cap-c.total)}`;
+$('billNote').textContent=c.raw>c.total?`上限の${yen(cfg.cap)}に達しました。製品版では会話を止めて、お客様に確認します。`:`上限${yen(cfg.cap)}まで、あと${yen(Math.max(0,cfg.cap-c.total))}`;
 rows('bill',[['基本料（'+cfg.free+'回まで込み）',yen(cfg.base)],[`追加の会話 ${c.over}回 × ${cfg.unit}円`,yen(c.over*cfg.unit)],['今月の会話',s.turns+'回'],['うち調べもの',s.search+'回'],['返事が始まるまでの平均',s.turns?(s.wait/s.turns).toFixed(1)+'秒':'まだありません'],['AIの原価（見積り）',x.toFixed(1)+'円']]);
 if(!s.days){rows('fore',[['会話すると表示します','']]);return}
 const m=30/s.days,t=Math.round(s.turns*m),fc=charge(t),fx=cost(s)*m;rows('fore',[['会話',t.toLocaleString('ja-JP')+'回'],['請求額',yen(fc.total)],['AIの原価（見積り）',yen(fx)],['差額',yen(fc.total-fx)],['使った日数',s.days+'日']])}
