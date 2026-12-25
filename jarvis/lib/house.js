@@ -1,5 +1,5 @@
 /* 1軒分の設定・記憶・利用回数と、使った分の請求額 */
-export const DEF = { name: "Jarvis", alias: "ジャービス、ジャーヴィス、ジャビス、ジャーディス", area: "", base: 980, free: 300, unit: 2, cap: 6000 };
+export const DEF = { name: "チェント", alias: "ちぇんと、チエント、チェンド、チェントー、cento", area: "", base: 980, free: 300, unit: 2, cap: 6000 };
 const ZERO = { turns: 0, sec: 0, chr: 0, search: 0, wait: 0, ai: 0, days: {} };
 
 export function jst(d = new Date()) {

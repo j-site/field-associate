@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jarvis</title>
+<title>チェント</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#d9523c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Maru+Gothic:wght@700&display=swap">
@@ -54,13 +54,13 @@ label{display:block;font-weight:700}.soft{color:var(--soft)}
 </style>
 </head>
 <body>
-<div id="login" hidden><div class="in"><h1>Jarvis</h1><p>合言葉を入れると、このスマホで使えます。</p><form id="lf"><input id="code" type="password" aria-label="合言葉" placeholder="合言葉" autocomplete="current-password" autocapitalize="none"><button class="main">始める</button></form><p id="lerr" role="alert"></p></div></div>
+<div id="login" hidden><div class="in"><h1>チェント</h1><p>合言葉を入れると、このスマホで使えます。</p><form id="lf"><input id="code" type="password" aria-label="合言葉" placeholder="合言葉" autocomplete="current-password" autocapitalize="none"><button class="main">始める</button></form><p id="lerr" role="alert"></p></div></div>
 <div id="app" hidden>
 <header id="wall" data-s="off"><div class="in">
-<h1 id="nm">Jarvis</h1>
+<h1 id="nm">チェント</h1>
 <button id="plate" aria-pressed="false" aria-label="待機を始める、止める"><svg viewBox="0 0 100 120" aria-hidden="true"><circle id="led" cx="50" cy="12" r="4"/><path class="wave" d="M50 46v28"/><path class="wave" d="M34 52v16M66 52v16"/><path class="wave" d="M18 57v6M82 57v6"/><g fill="#c9b3ae"><circle cx="38" cy="108" r="2"/><circle cx="46" cy="108" r="2"/><circle cx="54" cy="108" r="2"/><circle cx="62" cy="108" r="2"/></g></svg></button>
 <p id="state" role="status">プレートを押すと待機します</p>
-<p id="say" aria-live="polite">「ジャービス、10分たったら教えて」と話しかけてください</p>
+<p id="say" aria-live="polite">「チェント、10分たったら教えて」と話しかけてください</p>
 <p id="heard"></p>
 <form id="f"><input id="t" aria-label="文字で話しかける" placeholder="文字でも話せます" autocomplete="off" enterkeyhint="send"><button class="main">送る</button></form>
 </div></header>
@@ -74,8 +74,8 @@ label{display:block;font-weight:700}.soft{color:var(--soft)}
 <h3>料金の決め方を変えてみる</h3><div class="cols" id="rates"></div>
 <p class="soft" style="margin-top:20px">計算の練習用で、実際の請求はありません。AI代は、実際に使った量から計算しています。声の費用は、製品版で使う予定のサービスの料金から出した見積りです。</p></section>
 <section id="p-setup" hidden><h2>設定</h2><div class="cols"><label>呼びかける名前<input id="s-name" maxlength="12"></label><label>聞き間違いも名前として扱う<input id="s-alias" maxlength="80"></label><label>住んでいる地域（天気などの検索に使う）<input id="s-area" maxlength="30" placeholder="例：東京都荒川区"></label></div>
-<h3>置いて使うとき</h3><p>充電しながら、スマホの自動ロックを「なし」にします。この画面を閉じると、Jarvisは止まります。</p>
-<h3>声とデータの扱い</h3><p>待機中の声は、ブラウザの音声認識が聞き取ります。機種によっては、名前を呼ぶ前の声もAppleやGoogleに送られます。聞かれたくないときは、プレートを押して待機を止めてください。</p><p>話しかけた言葉は、返事を作るためにAI（Claude）へ送られます。Jarvisのサーバーに保存するのは、覚えたこと、設定、会話の回数と長さです。会話の文章は保存しません。</p>
+<h3>置いて使うとき</h3><p>充電しながら、スマホの自動ロックを「なし」にします。この画面を閉じると、チェントは止まります。</p>
+<h3>声とデータの扱い</h3><p>待機中の声は、ブラウザの音声認識が聞き取ります。機種によっては、名前を呼ぶ前の声もAppleやGoogleに送られます。聞かれたくないときは、プレートを押して待機を止めてください。</p><p>話しかけた言葉は、返事を作るためにAI（Claude）へ送られます。チェントのサーバーに保存するのは、覚えたこと、設定、会話の回数と長さです。会話の文章は保存しません。</p>
 </section>
 </main>
 <nav aria-label="画面の切り替え"><button data-p="talk">話す</button><button data-p="memory">記憶</button><button data-p="bill">料金</button><button data-p="setup">設定</button></nav>
@@ -84,7 +84,7 @@ label{display:block;font-weight:700}.soft{color:var(--soft)}
 {
 const $=i=>document.getElementById(i),wall=$('wall');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('tsumugi.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('tsumugi.'+k,JSON.stringify(v))}catch{}}};
-let cfg={name:'Jarvis',alias:'',area:'',base:0,free:0,unit:0,cap:0},mems=[],mon={turns:0,sec:0,chr:0,search:0,wait:0,ai:0,days:0},timers=ls.get('timers',[]);
+let cfg={name:'チェント',alias:'',area:'',base:0,free:0,unit:0,cap:0},mems=[],mon={turns:0,sec:0,chr:0,search:0,wait:0,ai:0,days:0},timers=ls.get('timers',[]);
 let on=false,busy=false,openUntil=0,rec=null,recLive=false,silence=0,first=0,buf='',job=0,ctl=null,hist=[],log=[],fails=0;
 const pad=n=>String(n).padStart(2,'0');
 const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
@@ -120,7 +120,7 @@ let q=Promise.resolve();
 const save=b=>q=q.then(async()=>{const r=await api('state',b);if(!r.ok)throw 0;apply(await r.json())}).catch(()=>note('保存できませんでした。通信を確かめて、もう一度お試しください。'));
 const saveCfg=()=>save({op:'cfg',cfg}),remember=text=>{if(text.trim())save({op:'remember',text})},forget=id=>save({op:'forget',id});
 function showCfg(){for(const k of['name','alias','area'])if(document.activeElement!==$('s-'+k))$('s-'+k).value=cfg[k];for(const k of['base','free','unit','cap'])if(document.activeElement!==$('r-'+k))$('r-'+k).value=cfg[k];$('nm').textContent=cfg.name}
-for(const k of['name','alias','area'])$('s-'+k).onchange=e=>{cfg[k]=e.target.value.trim()||(k==='name'?'Jarvis':'');saveCfg();showCfg();rest()};
+for(const k of['name','alias','area'])$('s-'+k).onchange=e=>{cfg[k]=e.target.value.trim()||(k==='name'?'チェント':'');saveCfg();showCfg();rest()};
 $('mf').onsubmit=e=>{e.preventDefault();remember($('mt').value);$('mt').value=''};
 
 /* 声を出す：文ができた順に読み上げる */
