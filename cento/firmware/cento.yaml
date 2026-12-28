@@ -1,0 +1,253 @@
+# チェント本体 1号機のソフト（ESPHome 2026.11 で組み立てる。2026.12 以降は鍵の部品ソフトが未対応）
+# 判断は cento_rules.h、ここは機器とのつなぎだけ。解錠の命令は書かない。
+esphome:
+  name: cento
+  friendly_name: チェント
+  min_version: 2026.11.0
+  includes:
+    - cento_rules.h
+    - cento_ir.h
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          cento::rules.begin(millis());
+          cento::aircon.load();
+
+external_components:
+  - source: {type: git, url: "https://github.com/homy-newfs8/esphome-sesame3", ref: v0.31.3}
+    components: [sesame]
+  - source: {type: git, url: "https://github.com/homy-newfs8/esphome-sesame_server", ref: v0.15.3}
+    components: [sesame_server]
+
+esp32:
+  board: esp32dev
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # 鍵2 + 照明1 + センサー等からの着信5
+      CONFIG_BT_NIMBLE_MAX_CONNECTIONS: "8"
+
+psram:
+  mode: quad
+  speed: 40MHz
+
+logger:
+  level: INFO
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s   # ネットが切れても、戸締まりを止めない
+
+time:
+  - platform: sntp
+    id: clock_jst
+    timezone: Asia/Tokyo
+
+# ---- 鍵と照明（本体から命令する） ----
+sesame:
+  - id: ssm_1
+    model: sesame_6_pro
+    uuid: !secret lock1_uuid
+    secret: !secret lock1_secret
+    connection_sensor: {id: ssm_1_link}
+    battery_pct: {id: ssm_1_batt}
+    lock:
+      id: lock_1
+      internal: true
+      tag: "CENTO"
+      on_lock: [lambda: "cento::rules.on_lock(0, cento::LockState::LOCKED, millis());"]
+      on_unlock: [lambda: "cento::rules.on_lock(0, cento::LockState::UNLOCKED, millis());"]
+  - id: ssm_2
+    model: sesame_6_pro
+    uuid: !secret lock2_uuid
+    secret: !secret lock2_secret
+    connection_sensor: {id: ssm_2_link}
+    battery_pct: {id: ssm_2_batt}
+    lock:
+      id: lock_2
+      internal: true
+      tag: "CENTO"
+      on_lock: [lambda: "cento::rules.on_lock(1, cento::LockState::LOCKED, millis());"]
+      on_unlock: [lambda: "cento::rules.on_lock(1, cento::LockState::UNLOCKED, millis());"]
+  - id: ssm_bot
+    model: sesame_bot_3
+    uuid: !secret bot_uuid
+    secret: !secret bot_secret
+    bot:
+      id: light_bot   # アプリ側で 台本1=消す、台本2=つける と設定しておく
+
+# ---- センサーとリモコン（本体が受け取る） ----
+sesame_server:
+  id: cento_server
+  uuid: !secret cento_uuid
+  max_sessions: 5
+  triggers:
+    - id: door
+      uuid: !secret door_uuid
+      on_event:
+        - lambda: |-
+            if (event_type == "open" || event_type == "close") cento::rules.on_door(event_type == "open", millis());
+    - id: window_1
+      uuid: !secret window1_uuid
+      on_event:
+        - lambda: |-
+            if (event_type == "open" || event_type == "close") cento::rules.on_window(0, event_type == "open", millis());
+    - id: window_2
+      uuid: !secret window2_uuid
+      on_event:
+        - lambda: |-
+            if (event_type == "open" || event_type == "close") cento::rules.on_window(1, event_type == "open", millis());
+    - id: window_3
+      uuid: !secret window3_uuid
+      on_event:
+        - lambda: |-
+            if (event_type == "open" || event_type == "close") cento::rules.on_window(2, event_type == "open", millis());
+    - id: remote_bed
+      uuid: !secret remote_uuid
+      on_event:
+        - lambda: |-
+            if (event_type == "lock" || event_type == "unlock") cento::rules.on_remote(event_type == "lock", millis());
+
+# ---- 1秒に2回、判断して動かす ----
+interval:
+  - interval: 500ms
+    then:
+      - lambda: |-
+          uint32_t now = millis();
+          // 通信が切れた鍵を「閉まっている」と思い込まない
+          if (!id(ssm_1_link).state) cento::rules.on_lock(0, cento::LockState::UNKNOWN, now);
+          if (!id(ssm_2_link).state) cento::rules.on_lock(1, cento::LockState::UNKNOWN, now);
+          // 通信が戻ったとき、鍵の状態が前と同じでも拾い直す
+          auto sync = [&](int i, bool link, lock::LockState s) {
+            if (!link || cento::rules.lock_state(i) != cento::LockState::UNKNOWN) return;
+            if (s == lock::LOCK_STATE_LOCKED) cento::rules.on_lock(i, cento::LockState::LOCKED, now);
+            if (s == lock::LOCK_STATE_UNLOCKED) cento::rules.on_lock(i, cento::LockState::UNLOCKED, now);
+          };
+          sync(0, id(ssm_1_link).state, id(lock_1).state);
+          sync(1, id(ssm_2_link).state, id(lock_2).state);
+
+          auto a = cento::rules.tick(now);
+          if (a.lock[0]) id(lock_1).lock();
+          if (a.lock[1]) id(lock_2).lock();
+          if (a.light_off) id(light_bot).run(0);
+          if (a.light_on) id(light_bot).run(1);
+          if (a.ac_off) id(send_aircon_off).execute();
+          if (a.notify) ESP_LOGI("cento", "%s", cento::rules.message().c_str());
+          if (a.beep == cento::Beep::OK) id(buzzer).play("ok:d=16,o=6,b=180:c,g");
+          if (a.beep == cento::Beep::WARN) id(buzzer).play("warn:d=8,o=5,b=160:a,p,a,p,a");
+          if (a.beep == cento::Beep::ALARM) id(buzzer).play("alarm:d=8,o=6,b=200:c,g,c,g,c,g,c,g,c,g,c,g,c,g,c,g");
+          if (cento::aircon.expired(now)) id(buzzer).play("warn:d=8,o=5,b=160:a,p,a");
+
+# ---- ボタン・人感・温湿度 ----
+binary_sensor:
+  - platform: gpio
+    id: button_out
+    pin: {number: GPIO33, mode: INPUT_PULLUP, inverted: true}
+    filters: [delayed_on: 30ms, delayed_off: 30ms]
+    on_click:
+      - min_length: 50ms
+        max_length: 1500ms
+        then:
+          - lambda: "cento::rules.on_button(millis());"
+      - min_length: 5s     # 長押し5秒で、エアコンの「停止」を覚える
+        max_length: 20s
+        then:
+          - lambda: |-
+              cento::aircon.start(millis());
+              id(buzzer).play("learn:d=16,o=6,b=180:c,e,g");
+  - platform: gpio
+    id: motion
+    pin: GPIO27
+    filters: [delayed_on: 50ms]
+    on_press:
+      - lambda: "if (millis() > 30000) cento::rules.on_motion(millis());"   # 起動後30秒は出力が安定しない
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  frequency: 100kHz
+
+sensor:
+  - platform: aht10
+    variant: AHT20
+    temperature: {id: room_temp}
+    humidity: {id: room_hum}
+    update_interval: 60s
+
+# ---- 赤外線・ブザー ----
+remote_transmitter:
+  id: ir_tx
+  pin: GPIO25
+  carrier_duty_percent: 33%
+
+remote_receiver:
+  id: ir_rx
+  pin: {number: GPIO26, inverted: true, mode: INPUT_PULLUP}
+  idle: 30ms            # エアコンの信号は途中に長い間が入る
+  buffer_size: 4kB
+  rmt_symbols: 192
+  on_raw:
+    - lambda: |-
+        if (cento::aircon.learn(x, millis())) id(buzzer).play("ok:d=16,o=6,b=180:c,g");
+
+script:
+  - id: send_aircon_off
+    then:
+      - if:
+          condition: {lambda: "return cento::aircon.ready();"}
+          then:
+            - remote_transmitter.transmit_raw:
+                transmitter_id: ir_tx
+                carrier_frequency: 38kHz
+                code: !lambda "return cento::aircon.code();"
+
+output:
+  - platform: ledc
+    id: buzzer_pin
+    pin: GPIO32
+
+rtttl:
+  id: buzzer
+  output: buzzer_pin
+
+# ---- 画面 ----
+font:
+  - file: "gfonts://Noto+Sans+JP"
+    id: font_big
+    size: 16
+    bpp: 1
+    glyphs: &glyphs " %-.0123456789:DHMSfsx℃あいえおかがきけさしじすせたってでとなにのはまみめゃやらりれをんアド中人信出動取在外夜学宅守戸戻未消留確窓締習認通鍵閉開"
+  - file: "gfonts://Noto+Sans+JP"
+    id: font_small
+    size: 11
+    bpp: 1
+    glyphs: *glyphs
+
+display:
+  - platform: ssd1306_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: 1s
+    lambda: |-
+      using namespace cento;
+      auto &r = rules;
+      const char *mode = r.mode() == Mode::HOME ? "在宅" : r.mode() == Mode::LEAVING ? "外出" : r.mode() == Mode::AWAY ? "留守中" : "夜";
+      it.print(0, 0, id(font_big), cento::aircon.learning() ? "学習中" : mode);
+      auto t = id(clock_jst).now();
+      if (t.is_valid()) it.strftime(127, 0, id(font_big), TextAlign::TOP_RIGHT, "%H:%M", t);
+      auto lk = [&](int i) { auto s = r.lock_state(i); return s == cento::LockState::LOCKED ? "閉" : s == cento::LockState::UNLOCKED ? "開" : "-"; };
+      it.printf(0, 24, id(font_small), "鍵1:%s 鍵2:%s", lk(0), lk(1));
+      if (!std::isnan(id(room_temp).state)) it.printf(127, 24, id(font_small), TextAlign::TOP_RIGHT, "%.0f℃", id(room_temp).state);
+      // 長い文は2段に分ける（日本語1文字は3バイト）
+      const std::string &m = r.message();
+      size_t cut = 0; int w = 0;
+      while (cut < m.size() && w < 22) { bool wide = (uint8_t) m[cut] >= 0xE0; cut += wide ? 3 : 1; w += wide ? 2 : 1; }
+      it.print(0, 38, id(font_small), m.substr(0, cut).c_str());
+      it.print(0, 51, id(font_small), m.substr(cut).c_str());
